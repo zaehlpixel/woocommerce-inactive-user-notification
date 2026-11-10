@@ -31,6 +31,20 @@ ein WooCommerce-Update den Ablauf, kann die Sperre still wirkungslos werden. Dag
 Selbsttest, die Bindung an geprüfte WooCommerce-Versionen und einen Wächter, der das Team sofort alarmiert, wenn
 WooCommerce ein Konto ohne Freigabe löscht. Verhindern kann der Wächter das nicht mehr.
 
+## Mailtext ändern
+
+Betreff, Überschrift, **Mailtext** und Zusatztext der Kunden-Mail stehen unter WooCommerce → Einstellungen → E-Mails →
+„Inaktives Konto: Warnung an Kunden“ (auch von der Plugin-Seite verlinkt). Dort zeigt die Vorschau die Mail mit
+Beispieldaten im Shop-Design, und „Send a test email“ schickt sie an die eigene Adresse.
+
+- Leeres Feld = Standardtext. Absätze werden durch eine Leerzeile getrennt, einfache Auszeichnungen wie `<strong>` sind erlaubt.
+- Platzhalter: `{customer_name}`, `{username}`, `{last_active_date}`, `{earliest_deletion_date}`, `{login_link}`, `{login_url}`,
+  `{contact_email}`, `{site_title}`, `{site_address}`. Unbekannte Platzhalter bleiben sichtbar stehen und lösen beim
+  Speichern eine Warnung aus. Werte aus Kundendaten (zum Beispiel der Name) werden maskiert.
+- Der Anmelde-Link ist Pflicht: Fehlt `{login_link}` im Text, wird er am Ende angehängt. Fehlt `{earliest_deletion_date}`,
+  warnt WooCommerce beim Speichern, weil Kunden dann nicht erfahren, bis wann sie sich anmelden sollten.
+- Der gespeicherte Text wird bereinigt (kein Skript, keine iframes) und ist auf 5000 Zeichen begrenzt.
+
 ## Modi
 
 | Modus | Kunden-Mails | Freigaben | Wirkung |

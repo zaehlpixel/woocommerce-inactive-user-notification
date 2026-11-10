@@ -285,6 +285,9 @@ final class WCIUN_Admin {
 		submit_button( 'Einstellungen speichern' );
 		echo '</form>';
 
+		$mail_url = admin_url( 'admin.php?page=wc-settings&tab=email&section=' . strtolower( 'WCIUN_Email_Customer_Warning' ) );
+		echo '<p><strong>' . esc_html__( 'Mailtext, Betreff und Überschrift der Kunden-Mail ändern:', 'wciun' ) . '</strong> <a href="' . esc_url( $mail_url ) . '">' . esc_html__( 'WooCommerce → Einstellungen → E-Mails → Inaktives Konto: Warnung an Kunden', 'wciun' ) . '</a></p>';
+
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="wciun_scan_now">';
 		wp_nonce_field( 'wciun_scan_now' );
 		submit_button( 'Lauf jetzt anstoßen', 'secondary', 'submit', false );

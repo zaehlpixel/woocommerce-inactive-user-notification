@@ -533,6 +533,76 @@ t_ok( 10 === (int) $sum['sent'] && empty( $sum['limit_hit'] ), "am dritten Tag d
 t_reset_world();
 
 // ==============================================================================================================
+t_section( '14. Mailtext ist im Shop änderbar' );
+t_retention( 36 );
+t_settings( array( 'mode' => 'live' ) );
+$bu = t_user( 'body_1', 40, 'customer', 'body_1@example.test' );
+update_user_meta( $bu, 'first_name', '<b>Ann</b> & "Q" <script>alert(1)</script>' );
+$mailer           = WC()->mailer()->get_emails()['WCIUN_Email_Customer_Warning'];
+$mailer->email_type = 'html';
+$bla              = (int) get_user_meta( $bu, 'wc_last_active', true );
+$bearliest        = strtotime( '+28 days' );
+$login            = wc_get_page_permalink( 'myaccount' );
+$send             = static function () use ( $mailer, $bu, $bla, $bearliest ) {
+	$GLOBALS['t_mails'] = array();
+	$ok                 = $mailer->trigger( $bu, $bla, $bearliest );
+	return array( $ok, $GLOBALS['t_mails'][0] ?? array( 'message' => '', 'subject' => '' ) );
+};
+
+$mailer->update_option( 'body_text', '' );
+list( $ok, $m ) = $send();
+t_ok( $ok && false !== strpos( $m['message'], 'Wenn Sie nichts tun' ), 'leeres Feld: Standardtext' );
+t_ok( false !== strpos( $m['message'], 'Ihre bisherigen Bestellungen bleiben bei uns gespeichert, sind dann aber nicht mehr mit einem Kundenkonto verbunden.' ), 'Standardtext enthält die abgestimmte Formulierung zu den Bestellungen' );
+t_ok( false === strpos( $m['message'], 'aufbewahren müssen' ), 'Standardtext enthält nicht mehr "soweit wir sie aufbewahren müssen"' );
+t_ok( 1 === substr_count( $m['message'], 'href="' . $login . '"' ), 'Standardtext enthält genau einen Anmelde-Link' );
+
+$custom = "Hallo {customer_name},\n\nBestellungen bleiben erhalten.\n\nBis zum {earliest_deletion_date} anmelden: {login_link}\n\nSeit {last_active_date}, Konto {username}, Shop {site_title}, {site_address}. Fragen: {contact_email}";
+$mailer->update_option( 'body_text', $custom );
+list( $ok, $m ) = $send();
+$b = $m['message'];
+t_ok( $ok, 'eigener Text wird verschickt' );
+t_ok( false !== strpos( $b, 'Bestellungen bleiben erhalten.' ) && false === strpos( $b, 'Wenn Sie nichts tun' ), 'eigener Text ersetzt den Standardtext' );
+t_ok( false !== strpos( $b, wp_date( 'd.m.Y', $bearliest ) ) && false !== strpos( $b, wp_date( 'd.m.Y', $bla ) ), 'Datumsplatzhalter werden ersetzt' );
+t_ok( 1 === substr_count( $b, 'href="' . $login . '"' ), 'eigener Text: genau ein Anmelde-Link' );
+t_ok( 0 === preg_match( '/\{(customer_name|username|last_active_date|earliest_deletion_date|login_link|login_url|contact_email|site_title|site_address)\}/', $b ), 'keine unersetzten Platzhalter' );
+t_ok( false !== strpos( $b, '&lt;b&gt;Ann' ) && false === strpos( $b, '<b>Ann</b>' ) && false === stripos( $b, '<script' ), 'Kundenname im eigenen Text maskiert' );
+
+$mailer->update_option( 'body_text', 'Hallo {customer_name}, bitte melden Sie sich bis {earliest_deletion_date} an.' );
+list( $ok, $m ) = $send();
+t_ok( false !== strpos( $m['message'], 'href="' . $login . '"' ), 'fehlt {login_link} im Text, wird der Anmelde-Link angehängt' );
+
+$mailer->update_option( 'body_text', 'Hallo {foo} {login_link} {earliest_deletion_date}' );
+list( $ok, $m ) = $send();
+t_ok( false !== strpos( $m['message'], '{foo}' ), 'unbekannter Platzhalter bleibt sichtbar stehen' );
+
+$clean = $mailer->validate_body_text_field( 'body_text', '<script>alert(1)</script><strong>fett</strong> <iframe src="x"></iframe>{login_link}' );
+t_ok( false === stripos( $clean, '<script' ) && false === stripos( $clean, '<iframe' ) && false !== strpos( $clean, '<strong>fett</strong>' ), 'Speichern entfernt Skripte und iframes, erlaubt <strong>' );
+t_ok( 5000 === strlen( $mailer->validate_body_text_field( 'body_text', str_repeat( 'a', 9000 ) ) ), 'Mailtext wird auf 5000 Zeichen begrenzt' );
+
+$mailer->email_type = 'plain';
+$mailer->update_option( 'body_text', $custom );
+list( $ok, $m ) = $send();
+$pb = $m['message'];
+t_ok( false === strpos( $pb, '<a ' ) && false !== strpos( $pb, $login ) && false !== strpos( $pb, 'Bestellungen bleiben erhalten.' ), 'Textvariante: eigener Text, Link als Adresse, keine Tags' );
+
+$mailer->email_type = 'html';
+$mailer->update_option( 'subject', 'Wichtig für {username} bei {site_title}' );
+list( $ok, $m ) = $send();
+t_ok( 0 === strpos( $m['subject'], 'Wichtig für body_1 bei ' ), 'Betreff-Platzhalter funktionieren weiterhin' );
+$mailer->update_option( 'subject', '' );
+$mailer->update_option( 'body_text', '' );
+
+// Vorschau in den E-Mail-Einstellungen: ohne vorbereitete Mail erscheinen Beispieldaten statt leerer Stellen.
+$fresh = new WCIUN_Email_Customer_Warning();
+$fresh->email_type = 'html';
+$prev  = $fresh->get_content_html();
+t_ok( false !== strpos( $prev, 'Hallo Maria,' ) && false !== strpos( $prev, 'maria.muster' ), 'Vorschau zeigt Beispieldaten' );
+t_ok( 0 === preg_match( '/Hallo ,|Benutzername: \)|gern an \./', $prev ), 'Vorschau enthält keine leeren Stellen' );
+$prev_plain = ( function () use ( $fresh ) { $fresh->email_type = 'plain'; return $fresh->get_content(); } )();
+t_ok( false !== strpos( $prev_plain, 'Hallo Maria,' ), 'Textvorschau zeigt Beispieldaten' );
+t_reset_world();
+
+// ==============================================================================================================
 t_section( '12. Einstellungen werden bereinigt' );
 $s = WCIUN_Settings::sanitize( array( 'mode' => 'drop table', 'lead_days' => 5, 'daily_limit' => 99999, 'test_recipient' => 'nope', 'team_recipients' => "x@y.de\nz" ) );
 t_ok( 'dry_run' === $s['mode'] && 14 === $s['lead_days'] && 1000 === $s['daily_limit'] && '' === $s['test_recipient'] && 'x@y.de' === $s['team_recipients'], 'ungültige Werte werden auf sichere Werte gesetzt' );

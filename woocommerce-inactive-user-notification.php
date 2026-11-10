@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Inaktive Kundenkonten: Vorwarnung vor Löschung
  * Description:       Warnt Kunden und Shop-Team vor der automatischen Löschung inaktiver Konten durch WooCommerce und sperrt die Löschung, bis die Vorwarnfrist abgelaufen ist.
- * Version:           0.1.0
+ * Version:           0.2.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WCIUN_VERSION', '0.1.0' );
+define( 'WCIUN_VERSION', '0.2.0' );
 define( 'WCIUN_FILE', __FILE__ );
 define( 'WCIUN_DIR', plugin_dir_path( __FILE__ ) );
 
