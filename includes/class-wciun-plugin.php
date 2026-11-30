@@ -75,7 +75,12 @@ final class WCIUN_Plugin {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			return;
 		}
-		$last = WCIUN_Selftest::last();
+		// Nur dort, wo sich jemand um Plugins kümmert, nicht auf jeder Admin-Seite.
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || ! in_array( $screen->id, array( 'plugins', 'woocommerce_page_wciun-accounts' ), true ) ) {
+			return;
+		}
+		$last = WCIUN_Selftest::current();
 		if ( empty( $last ) || ! empty( $last['ok'] ) ) {
 			return;
 		}
@@ -86,9 +91,9 @@ final class WCIUN_Plugin {
 			}
 		}
 		printf(
-			'<div class="notice notice-error"><p><strong>%s</strong> %s</p><ul style="list-style:disc;margin-left:2em;"><li>%s</li></ul><p><a href="%s">%s</a></p></div>',
-			esc_html__( 'Inaktive Kundenkonten: Die Löschsperre ist ungeprüft.', 'wciun' ),
-			esc_html__( 'WooCommerce könnte Konten ohne Vorwarnung löschen.', 'wciun' ),
+			'<div class="notice notice-warning"><p><strong>%s</strong> %s</p><ul style="list-style:disc;margin-left:2em;"><li>%s</li></ul><p><a href="%s">%s</a></p></div>',
+			esc_html__( 'Inaktive Kundenkonten: Bitte die Löschsperre prüfen.', 'wciun' ),
+			esc_html__( 'Bis dahin ist nicht sichergestellt, dass WooCommerce inaktive Konten erst nach der Vorwarnung löscht.', 'wciun' ),
 			implode( '</li><li>', array_map( 'esc_html', $problems ) ),
 			esc_url( admin_url( 'admin.php?page=wciun-accounts' ) ),
 			esc_html__( 'Zur Plugin-Seite', 'wciun' )

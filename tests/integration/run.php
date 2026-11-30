@@ -367,19 +367,37 @@ t_reset_world();
 
 // ==============================================================================================================
 t_section( '9. Selbsttest' );
+$fp = WCIUN_Selftest::current_fingerprint();
+echo '  Info: Fingerabdruck des Lösch-Codes von WooCommerce ' . WC_VERSION . ': ' . $fp . ( in_array( $fp, WCIUN_Fingerprint::KNOWN, true ) ? ' (bekannt)' : ' (NEU: nach bestandenem Test in WCIUN_Fingerprint::KNOWN eintragen)' ) . "\n";
+t_ok( 64 === strlen( (string) $fp ), 'Fingerabdruck des installierten WooCommerce-Löschcodes wird berechnet' );
 $r   = WCIUN_Selftest::run();
 $bad = array_filter(
 	$r['checks'],
 	static function ( $c ) {
-		return $c['required'] && ! $c['ok'] && 'wc_version' !== $c['id']; // Die Versionsbestätigung erfolgt erst nach diesem Test.
+		return $c['required'] && ! $c['ok'] && 'wc_code' !== $c['id']; // Ob der Code bekannt ist, entscheidet genau dieser Test.
 	}
 );
-t_ok( ! $bad, 'Alle Pflichtprüfungen des Selbsttests bestehen mit WooCommerce ' . WC_VERSION . ( $bad ? ' (fehlt: ' . implode( ', ', array_column( $bad, 'id' ) ) . ')' : '' ) );
-t_ok( in_array( WC_VERSION, WCIUN_Selftest::tested_versions(), true ) === (bool) array_values( array_filter( $r['checks'], static function ( $c ) { return 'wc_version' === $c['id']; } ) )[0]['ok'], 'Versionsprüfung entspricht der Liste geprüfter Versionen' );
-add_filter( 'wciun_tested_wc_versions', static function () { return array( '1.0.0' ); } );
+t_ok( ! $bad, 'Alle übrigen Pflichtprüfungen bestehen mit WooCommerce ' . WC_VERSION . ( $bad ? ' (fehlt: ' . implode( ', ', array_column( $bad, 'id' ) ) . ')' : '' ) );
+t_ok( 'Version ' . WC_VERSION === $r['checks'][0]['detail'] && ! in_array( 'wc_version', array_column( $r['checks'], 'id' ), true ), 'Die WooCommerce-Version allein löst keine Warnung mehr aus' );
+
+// Unbekannter Code: Selbsttest schlägt an, Bestätigung durch einen Administrator hebt das auf.
+delete_option( WCIUN_Selftest::CONFIRMED );
+// Simuliert neuen WooCommerce-Code: Es zählen nur noch die vom Administrator bestätigten Fingerabdrücke.
+add_filter( 'wciun_known_fingerprints', static function () { return (array) get_option( WCIUN_Selftest::CONFIRMED, array() ); } );
 $r = WCIUN_Selftest::run();
-t_ok( ! $r['ok'], 'unbekannte WooCommerce-Version: Selbsttest schlägt an' );
-remove_all_filters( 'wciun_tested_wc_versions' );
+t_ok( ! $r['ok'] && ! $r['checks'][1]['ok'] && 'wc_code' === $r['checks'][1]['id'], 'geänderter Lösch-Code: Selbsttest schlägt an' );
+t_ok( WCIUN_Selftest::confirm_current_fingerprint() && WCIUN_Selftest::run()['ok'], 'nach Bestätigung durch den Administrator besteht der Selbsttest' );
+remove_all_filters( 'wciun_known_fingerprints' );
+delete_option( WCIUN_Selftest::CONFIRMED );
+
+// Nach einem Update läuft der Selbsttest sofort neu.
+$stale                   = WCIUN_Selftest::run();
+$stale['wc_version']     = '1.0.0';
+$stale['ok']             = false;
+update_option( WCIUN_Selftest::OPTION, $stale, false );
+$cur = WCIUN_Selftest::current();
+t_ok( $cur['ok'] && WC_VERSION === $cur['wc_version'], 'nach einem WooCommerce-Update wird der Selbsttest sofort neu ausgeführt' );
+t_ok( WCIUN_Selftest::current()['time'] === $cur['time'], 'ohne Update wird das gespeicherte Ergebnis verwendet' );
 
 // ==============================================================================================================
 t_section( '10. E-Mail: Inhalt, Escaping, Varianten' );

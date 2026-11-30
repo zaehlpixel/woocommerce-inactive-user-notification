@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Inaktive Kundenkonten: Vorwarnung vor Löschung
  * Description:       Warnt Kunden und Shop-Team vor der automatischen Löschung inaktiver Konten durch WooCommerce und sperrt die Löschung, bis die Vorwarnfrist abgelaufen ist.
- * Version:           0.2.0
+ * Version:           0.3.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -10,25 +10,20 @@
  * License:           GPL-2.0-or-later
  * Text Domain:       wciun
  * Domain Path:       /languages
- * WC requires at least: 9.0
- * WC tested up to:   11.2.2
+ * WC requires at least: 10.0
+ * WC tested up to:   11.3
  *
  * @package WCIUN
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WCIUN_VERSION', '0.2.0' );
+define( 'WCIUN_VERSION', '0.3.0' );
 define( 'WCIUN_FILE', __FILE__ );
 define( 'WCIUN_DIR', plugin_dir_path( __FILE__ ) );
 
-/**
- * WooCommerce-Versionen, gegen die die Löschsperre getestet wurde.
- * Weitere Versionen kann ein Administrator nach eigener Prüfung bestätigen.
- */
-define( 'WCIUN_TESTED_WC_VERSIONS', '11.2.1, 11.2.2' );
-
 require_once WCIUN_DIR . 'includes/class-wciun-calc.php';
+require_once WCIUN_DIR . 'includes/class-wciun-fingerprint.php';
 require_once WCIUN_DIR . 'includes/class-wciun-settings.php';
 require_once WCIUN_DIR . 'includes/class-wciun-markers.php';
 require_once WCIUN_DIR . 'includes/class-wciun-gate.php';

@@ -9,7 +9,7 @@ aufbewahren“), und zwar ohne jede Vorwarnung. Dieses Plugin ergänzt:
 3. eine **Löschsperre**: WooCommerce darf ein Konto erst löschen, wenn dessen Warnung mindestens so alt ist wie die
    Vorlaufzeit. Die Löschung selbst bleibt bei WooCommerce. Das Plugin löscht nie etwas.
 
-Geprüft gegen WooCommerce **11.2.1 und 11.2.2** (Integrationstest mit echtem WooCommerce-Code, HPOS an und aus) und WordPress 7.1.4. Es gibt keine Rechtsberatung: Die angemessene
+Geprüft gegen WooCommerce **11.2.1, 11.2.2 und 11.3.1** (Integrationstest mit echtem WooCommerce-Code, HPOS an und aus) und WordPress 7.1.4. Voraussetzung ist WooCommerce 10.0 oder neuer. Es gibt keine Rechtsberatung: Die angemessene
 Aufbewahrungsdauer legt der Betreiber fest.
 
 ## Wie die Sperre funktioniert
@@ -44,6 +44,23 @@ Beispieldaten im Shop-Design, und „Send a test email“ schickt sie an die eig
 - Der Anmelde-Link ist Pflicht: Fehlt `{login_link}` im Text, wird er am Ende angehängt. Fehlt `{earliest_deletion_date}`,
   warnt WooCommerce beim Speichern, weil Kunden dann nicht erfahren, bis wann sie sich anmelden sollten.
 - Der gespeicherte Text wird bereinigt (kein Skript, keine iframes) und ist auf 5000 Zeichen begrenzt.
+
+## WooCommerce-Updates
+
+Die Sperre hängt nicht an der WooCommerce-Version, sondern am **Code**, mit dem WooCommerce inaktive Konten
+auswählt und löscht (`WC_Privacy::delete_inactive_accounts()` und `delete_inactive_accounts_query()`). Der Selbsttest
+bildet davon einen Fingerabdruck (ohne Kommentare und Leerraum) und vergleicht ihn mit dem geprüften Code.
+
+- Ändert ein Update diesen Code nicht, gibt es keine Meldung. Der Code war von WooCommerce 10.0.0 bis 11.3.1 identisch;
+  seit 8.0.0 hat er sich nur einmal rein in der Schreibweise geändert (`$count ++` zu `++$count`).
+- Ändert er sich doch, erscheint eine Meldung auf der Plugin-Liste und der Plugin-Seite (nicht auf anderen Admin-Seiten),
+  und die Team-Übersicht nennt das Problem höchstens einmal pro Woche.
+- Dann: Integrationstest mit genau dieser WooCommerce-Version ausführen. Er gibt den neuen Fingerabdruck aus. Besteht er,
+  auf der Plugin-Seite „Geänderten Lösch-Code … bestätigen“ klicken oder den Fingerabdruck in `WCIUN_Fingerprint::KNOWN`
+  eintragen.
+- Nach jedem Update von WooCommerce oder dem Plugin läuft der Selbsttest sofort neu, nicht erst beim nächsten täglichen Lauf.
+
+Unabhängig davon meldet der Wächter sofort, falls WooCommerce trotzdem ein Konto ohne Freigabe löscht.
 
 ## Modi
 

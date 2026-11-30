@@ -8,6 +8,7 @@
 define( 'WCIUN_TESTING', true );
 date_default_timezone_set( 'UTC' ); // WordPress setzt die PHP-Zeitzone ebenfalls auf UTC.
 require_once dirname( __DIR__ ) . '/includes/class-wciun-calc.php';
+require_once dirname( __DIR__ ) . '/includes/class-wciun-fingerprint.php';
 
 $failures = 0;
 $checks   = 0;
@@ -62,6 +63,39 @@ check( gmdate( 'Y-m-d', WCIUN_Calc::eligible_at( $ret, strtotime( '2023-11-05 10
 check( gmdate( 'Y-m-d', WCIUN_Calc::eligible_at( $ret, strtotime( '2024-02-29 12:00:00 UTC' ) ) ) === '2027-03-01', 'Schaltjahr: 29.2.2024 + 3 Jahre = 1.3.2027' );
 $ret1 = array( 'number' => 12, 'unit' => 'months' );
 check( gmdate( 'Y-m-d', WCIUN_Calc::eligible_at( $ret1, strtotime( '2025-03-31 08:00:00 UTC' ) ) ) === '2026-03-31', '12 Monate ab 31.3.2025 = 31.3.2026' );
+
+// Fingerabdruck des WooCommerce-Löschcodes.
+$src = <<<'PHP'
+<?php
+class WC_Privacy_Demo {
+	/** Doku */
+	public static function delete_inactive_accounts( $limit = 20 ) {
+		$option = array( 'number' => 3 );
+		if ( empty( $option['number'] ) ) {
+			return 0;
+		}
+		return self::delete_inactive_accounts_query( 1, $limit );
+	}
+	protected static function delete_inactive_accounts_query( $timestamp, $limit = 20 ) {
+		$count = 0;
+		$text  = "Konto {$timestamp} ${limit}";
+		foreach ( array( 1, 2 ) as $id ) {
+			if ( $id ) { $count ++; }
+		}
+		return $count;
+	}
+	public static function other() { return 'x'; }
+}
+PHP;
+$fp = WCIUN_Fingerprint::of_file( $src );
+check( 64 === strlen( (string) $fp ), 'Fingerabdruck wird berechnet' );
+$reformatted = str_replace( array( "\t", '/** Doku */' ), array( '    ', "// anderer Kommentar\n/* noch einer */" ), $src );
+check( WCIUN_Fingerprint::of_file( $reformatted ) === $fp, 'Leerraum und Kommentare ändern den Fingerabdruck nicht' );
+check( WCIUN_Fingerprint::of_file( str_replace( "public static function other() { return 'x'; }", "public static function other() { return 'y'; }", $src ) ) === $fp, 'Änderungen an anderen Methoden ändern ihn nicht' );
+check( WCIUN_Fingerprint::of_file( str_replace( '$count ++;', '++$count;', $src ) ) !== $fp, 'Codeänderung in der Löschabfrage ändert ihn' );
+check( WCIUN_Fingerprint::of_file( str_replace( "'number' => 3", "'number' => 4", $src ) ) !== $fp, 'Codeänderung in delete_inactive_accounts ändert ihn' );
+check( null === WCIUN_Fingerprint::of_file( str_replace( 'delete_inactive_accounts_query( $timestamp', 'renamed_query( $timestamp', $src ) ), 'fehlende Methode ergibt null' );
+check( false !== strpos( (string) WCIUN_Fingerprint::extract_method( $src, 'delete_inactive_accounts_query' ), 'return $count;' ), 'Methode wird samt Rumpf mit verschachtelten Klammern ausgeschnitten' );
 
 echo $failures ? "\n$failures von $checks Prüfungen fehlgeschlagen\n" : "Alle $checks Prüfungen bestanden\n";
 exit( $failures ? 1 : 0 );

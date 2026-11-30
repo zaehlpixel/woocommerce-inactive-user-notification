@@ -122,13 +122,15 @@ final class WCIUN_Admin {
 	}
 
 	/**
-	 * Installierte WooCommerce-Version nach eigener Prüfung bestätigen.
+	 * Geänderten WooCommerce-Löschcode nach eigener Prüfung bestätigen.
 	 */
 	public static function confirm_wc() {
 		self::guard( 'wciun_confirm_wc' );
-		WCIUN_Selftest::confirm_current_version();
+		if ( ! WCIUN_Selftest::confirm_current_fingerprint() ) {
+			self::back( 'error', 'Der Lösch-Code von WooCommerce wurde nicht gefunden. Es wurde nichts bestätigt.' );
+		}
 		WCIUN_Selftest::run();
-		self::back( 'success', 'WooCommerce ' . ( defined( 'WC_VERSION' ) ? WC_VERSION : '' ) . ' wurde als geprüft vermerkt.' );
+		self::back( 'success', 'Der Lösch-Code von WooCommerce ' . ( defined( 'WC_VERSION' ) ? WC_VERSION : '' ) . ' wurde als geprüft vermerkt.' );
 	}
 
 	/**
@@ -195,7 +197,7 @@ final class WCIUN_Admin {
 		}
 		$s         = WCIUN_Settings::all();
 		$retention = WCIUN_Calc::parse_retention( get_option( 'woocommerce_delete_inactive_accounts' ) );
-		$selftest  = WCIUN_Selftest::last();
+		$selftest  = WCIUN_Selftest::current();
 		$last_scan = get_option( WCIUN_Scanner::LAST_OPTION, array() );
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- nur Anzeige einer Meldung.
 		$msg_type = isset( $_GET['wciun_type'] ) && 'error' === $_GET['wciun_type'] ? 'error' : 'success';
@@ -250,12 +252,17 @@ final class WCIUN_Admin {
 			}
 			echo '</tbody></table><p>Stand: ' . esc_html( wp_date( 'd.m.Y H:i', (int) $selftest['time'] ) ) . '</p>';
 		}
-		$wc_tested = defined( 'WC_VERSION' ) && in_array( WC_VERSION, WCIUN_Selftest::tested_versions(), true );
-		if ( defined( 'WC_VERSION' ) && ! $wc_tested ) {
+		$code_changed = false;
+		foreach ( (array) ( $selftest['checks'] ?? array() ) as $c ) {
+			if ( 'wc_code' === $c['id'] && empty( $c['ok'] ) ) {
+				$code_changed = true;
+			}
+		}
+		if ( $code_changed && WCIUN_Selftest::current_fingerprint() ) {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-bottom:1em"><input type="hidden" name="action" value="wciun_confirm_wc">';
 			wp_nonce_field( 'wciun_confirm_wc' );
-			submit_button( sprintf( 'WooCommerce %s nach eigener Prüfung als getestet vermerken', WC_VERSION ), 'secondary', 'submit', false );
-			echo '<p class="description">Nur nach erfolgreichem Integrationstest (tests/integration) mit genau dieser Version.</p></form>';
+			submit_button( sprintf( 'Geänderten Lösch-Code von WooCommerce %s nach eigener Prüfung bestätigen', defined( 'WC_VERSION' ) ? WC_VERSION : '' ), 'secondary', 'submit', false );
+			echo '<p class="description">Nur nach erfolgreichem Integrationstest (tests/integration) mit genau dieser WooCommerce-Version.</p></form>';
 		}
 
 		// --- Einstellungen.
